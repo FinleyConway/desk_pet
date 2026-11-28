@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <cstdio>
+#include <dirent.h>
 #include <expected>
 #include <string_view>
 
@@ -16,14 +17,19 @@
 // https://github.com/waveshareteam/ESP32-S3-Touch-LCD-1.54/blob/main/examples/ESP32-S3-Touch-LCD-1.54-demo/ESP-IDF-5.5.1/04_sd_card_test/main/sd_card_example_main.c
 
 struct psram_deleter {
-    void operator()(uint8_t *p) const { heap_caps_free(p); }
+    void operator()(uint8_t* p) const { heap_caps_free(p); }
 };
 using psram_buffer = std::unique_ptr<uint8_t[], psram_deleter>;
 
 struct file_closer {
-    void operator()(std::FILE *f) const { if (f) std::fclose(f); }
+    void operator()(std::FILE* f) const { if (f) std::fclose(f); }
 };
 using file_ptr = std::unique_ptr<std::FILE, file_closer>;
+
+struct dir_closer {
+    void operator()(DIR* d) const { if (d) closedir(d); }
+};
+using dir_ptr = std::unique_ptr<DIR, dir_closer>;
 
 struct file_data {
     psram_buffer data;
@@ -111,6 +117,25 @@ public:
     };
 
 public:
+    template<typename Fn>
+    esp_err_t read_directory(std::string_view path, Fn&& fn) {
+        if (!mounted()) return ESP_ERR_INVALID_STATE;
+
+        dir_ptr dir(opendir(path.data()));
+
+        // cant open directory
+        if (dir == nullptr) {
+            ESP_LOGE(c_tag, "open failed: %s", path.data());
+            return ESP_ERR_NOT_FOUND;
+        }
+
+        while (dirent *entry = readdir(dir.get())) {
+            fn(std::string_view{ entry->d_name });
+        }
+
+        return ESP_OK;
+    }
+
     std::expected<file_data, esp_err_t> load_file_to_psram(std::string_view path) {
         if (!mounted()) return std::unexpected(ESP_ERR_INVALID_STATE);
 
