@@ -7,7 +7,7 @@
 
 #include <esp_jpeg_dec.h>
 
-#include "core/display/display.hpp"
+#include "core/display.hpp"
 
 class video_buffer {
 public:

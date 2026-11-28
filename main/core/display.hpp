@@ -4,8 +4,6 @@
 #include <driver/spi_master.h>
 #include <driver/i2c_master.h>
 
-#include <lvgl.h>
-#include <esp_lvgl_port.h>
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_panel_st7789.h>
@@ -43,7 +41,6 @@ public:
     void init() {
         init_lcd();
         init_touch();
-        //init_lvgl();
         set_backlight(true);
     }
 
@@ -117,31 +114,9 @@ private:
         ESP_ERROR_CHECK(esp_lcd_touch_new_i2c_cst816s(m_tp_io, &tp_cfg, &m_tp));
     }
 
-    void init_lvgl() {
-        const lvgl_port_cfg_t port_cfg = ESP_LVGL_PORT_INIT_CONFIG();
-        ESP_ERROR_CHECK(lvgl_port_init(&port_cfg));
-
-        lvgl_port_display_cfg_t d = {};
-        d.io_handle     = m_io;
-        d.panel_handle  = m_panel;
-        d.buffer_size   = display_info::draw_buffer_pixels;
-        d.double_buffer = true;
-        d.hres          = display_info::width;
-        d.vres          = display_info::height;
-        d.monochrome    = false;
-        d.flags.buff_dma   = true;
-        d.flags.swap_bytes = true;  
-        m_disp = lvgl_port_add_disp(&d);
-        ESP_ERROR_CHECK(m_disp ? ESP_OK : ESP_FAIL);
-
-        lvgl_port_touch_cfg_t t = {};
-        t.disp   = m_disp;
-        t.handle = m_tp;
-        ESP_ERROR_CHECK(lvgl_port_add_touch(&t) ? ESP_OK : ESP_FAIL);
-    }
-
 private:
-    lv_display_t* m_disp = nullptr;
+    friend class lvgl;
+
     esp_lcd_panel_io_handle_t m_io = nullptr;
     esp_lcd_panel_handle_t m_panel = nullptr;
     i2c_master_bus_handle_t m_i2c_bus = nullptr;
