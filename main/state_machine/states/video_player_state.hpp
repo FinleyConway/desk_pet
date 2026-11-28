@@ -9,8 +9,10 @@
 
 class video_player_state {
 public:
+    // default state
     video_player_state(app_machine& machine, hardware& hw);
 
+    // selected video state
     video_player_state(app_machine& machine, hardware& hw, std::string&& path);
 
 public:

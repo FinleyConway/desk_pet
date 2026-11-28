@@ -1,7 +1,6 @@
 #include "state_machine/states/video_player_state.hpp"
 
 #include "state_machine/states/video_selector_state.hpp"
-#include <string_view>
 
 video_player_state::video_player_state(app_machine& machine, hardware& hw) :
     m_machine(machine),
@@ -30,6 +29,8 @@ void video_player_state::init() {
     }
     else {
         // try to load file
+        // TODO: maybe create a state for handling io?
+        // TODO: maybe a lvgl super state to tell user that video failed etc
         auto file = m_hw.storage.load_file_to_psram(m_path);
 
         if (file) {
