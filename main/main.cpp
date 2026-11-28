@@ -1,5 +1,3 @@
-#include <string_view>
-
 #include "app/hardware.hpp"
 #include "state_machine/app_machine.hpp"
 #include "state_machine/states/video_player_state.hpp" 

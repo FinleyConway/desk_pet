@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <string>
 #include <cstdint>
 
 #include "state_machine/app_machine.hpp"
@@ -9,6 +10,8 @@
 class video_player_state {
 public:
     video_player_state(app_machine& machine, hardware& hw);
+
+    video_player_state(app_machine& machine, hardware& hw, std::string&& path);
 
 public:
     void init();
@@ -35,6 +38,7 @@ private:
     app_machine& m_machine;
     hardware& m_hw;
 
+    std::string m_path;
     video_player m_player;
     std::atomic<bool> m_volume_mode{false};
     

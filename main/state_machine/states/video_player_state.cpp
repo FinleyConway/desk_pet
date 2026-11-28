@@ -1,10 +1,19 @@
 #include "state_machine/states/video_player_state.hpp"
 
 #include "state_machine/states/video_selector_state.hpp"
+#include <string_view>
 
 video_player_state::video_player_state(app_machine& machine, hardware& hw) :
     m_machine(machine),
     m_hw(hw),
+    m_player(hw.display_driver, hw.audio_driver)
+{
+}
+
+video_player_state::video_player_state(app_machine& machine, hardware& hw, std::string&& path) :
+    m_machine(machine),
+    m_hw(hw),
+    m_path(std::move(path)),
     m_player(hw.display_driver, hw.audio_driver)
 {
 }
@@ -14,10 +23,18 @@ void video_player_state::init() {
 
     handle_buttons();
 
-    auto file = m_hw.storage.load_file_to_psram("/sd_card/goat.avi");
+    // is there a video to load?
+    if (m_path.empty()) {
+        // show video selector
+        m_machine.set_state<video_selector_state>();
+    }
+    else {
+        // try to load file
+        auto file = m_hw.storage.load_file_to_psram(m_path);
 
-    if (file) {
-        m_player.play(std::move(file.value()));
+        if (file) {
+            m_player.play(std::move(file.value()));
+        }
     }
 }
 
