@@ -1,15 +1,18 @@
 #include "state_machine/states/video_player_state.hpp"
 
-video_player_state::video_player_state(hardware& hw) :
+#include "state_machine/states/video_selector_state.hpp"
+
+video_player_state::video_player_state(app_machine& machine, hardware& hw) :
+    m_machine(machine),
     m_hw(hw),
     m_player(hw.display_driver, hw.audio_driver)
 {
 }
 
-void video_player_state::init(app_machine& machine) {
+void video_player_state::init() {
     m_player.init();    
 
-    handle_buttons(machine);
+    handle_buttons();
 
     auto file = m_hw.storage.load_file_to_psram("/sd_card/goat.avi");
 
@@ -18,7 +21,7 @@ void video_player_state::init(app_machine& machine) {
     }
 }
 
-void video_player_state::deinit(app_machine& machine) {
+void video_player_state::deinit() {
     m_hw.boot_button.unsubscribe_all();
     m_hw.power_button.unsubscribe_all();
     m_hw.plus_button.unsubscribe_all();
@@ -26,7 +29,7 @@ void video_player_state::deinit(app_machine& machine) {
     m_player.deinit();
 }
 
-void video_player_state::handle_buttons(app_machine& machine) {
+void video_player_state::handle_buttons() {
     using ev = button::event;
 
     auto bind = [this](button& btn, ev event, void (*fn)(void*)) {
@@ -63,7 +66,12 @@ void video_player_state::on_play_pressed() {
 }
 
 void video_player_state::volume_up() { 
-    if (m_volume_mode) change_volume(+c_volume_increment); 
+    if (m_volume_mode) {
+        change_volume(+c_volume_increment); 
+    }
+    else {
+        m_machine.set_state<video_selector_state>();
+    }
 }
 
 void video_player_state::volume_down() {    

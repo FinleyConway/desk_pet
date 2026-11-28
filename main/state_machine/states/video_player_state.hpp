@@ -8,15 +8,15 @@
 
 class video_player_state {
 public:
-    explicit video_player_state(hardware& hw);
+    video_player_state(app_machine& machine, hardware& hw);
 
 public:
-    void init(app_machine& machine);
+    void init();
 
-    void deinit(app_machine& machine);
+    void deinit();
 
 private:
-    void handle_buttons(app_machine& machine);
+    void handle_buttons();
 
     void toggle_mute();
     void enter_volume_mode() { m_volume_mode = true;  }
@@ -32,7 +32,9 @@ private:
     }
 
 private:
+    app_machine& m_machine;
     hardware& m_hw;
+
     video_player m_player;
     std::atomic<bool> m_volume_mode{false};
     
