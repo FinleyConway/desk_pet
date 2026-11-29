@@ -11,7 +11,6 @@
 #include <esp_log.h>
 #include <sdmmc_cmd.h>
 #include <esp_vfs_fat.h>
-#include <driver/gpio.h>
 #include <driver/sdmmc_host.h>
 
 #include "core/io/pinout.hpp"
@@ -188,7 +187,7 @@ public:
 
             // status is not okay so assuming sd card is issue
             if (!is_status_ok()) {
-                return sttd::unexpected(ESP_FAIL);
+                return std::unexpected(ESP_FAIL);
             }
 
             return std::unexpected(ESP_ERR_NOT_FOUND);
@@ -258,7 +257,7 @@ public:
                 return std::unexpected(ESP_ERR_INVALID_SIZE);
             }
         }
-
+        
         return file_data{ std::move(buffer), total };
     }
 

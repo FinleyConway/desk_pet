@@ -1,5 +1,6 @@
 {
-  "C_Cpp.intelliSenseEngine": "disabled",
+  "C_Cpp.intelliSenseEngine": "default",
+  "clangd.enable": false,
   "clangd.arguments": [
     "--compile-commands-dir=${workspaceFolder}/build",
       "--query-driver=${env:HOME}/.espressif/tools/**/bin/*-gcc",
