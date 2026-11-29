@@ -106,8 +106,6 @@ void video_selector_state::on_mount_retry(lv_event_t* e) {
     auto& self = *static_cast<video_selector_state*>(lv_event_get_user_data(e));
     auto& storage = self.m_hw.storage;
     
-    lv_label_set_text(self.m_error.status_label, "Retrying...");
-
     storage.unmount();   
     storage.mount();
 
