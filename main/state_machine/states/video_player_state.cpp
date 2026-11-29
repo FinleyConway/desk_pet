@@ -9,10 +9,10 @@ video_player_state::video_player_state(app_machine& machine, hardware& hw) :
 {
 }
 
-video_player_state::video_player_state(app_machine& machine, hardware& hw, std::string&& path) :
+video_player_state::video_player_state(app_machine& machine, hardware& hw, file_data&& video) :
     m_machine(machine),
     m_hw(hw),
-    m_path(std::move(path)),
+    m_video(std::move(video)),
     m_player(hw.display_driver, hw.audio_driver)
 {
 }
@@ -23,19 +23,13 @@ void video_player_state::init() {
     handle_buttons();
 
     // is there a video to load?
-    if (m_path.empty()) {
+    if (m_video.data == nullptr) {
         // show video selector
         m_machine.set_state<video_selector_state>();
     }
     else {
-        // try to load file
-        // TODO: maybe create a state for handling io?
-        // TODO: maybe a lvgl super state to tell user that video failed etc
-        auto file = m_hw.storage.load_file_to_psram(m_path);
-
-        if (file) {
-            m_player.play(std::move(file.value()));
-        }
+        // move video contents and play
+        m_player.play(std::move(m_video));
     }
 }
 
