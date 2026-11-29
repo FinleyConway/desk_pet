@@ -2,12 +2,14 @@
 
 #include <memory>
 #include <cstdio>
-#include <dirent.h>
+#include <cerrno>
 #include <expected>
+#include <dirent.h>
 #include <string_view>
 
 #include <esp_err.h>
 #include <esp_log.h>
+#include <sdmmc_cmd.h>
 #include <esp_vfs_fat.h>
 #include <driver/gpio.h>
 #include <driver/sdmmc_host.h>
@@ -112,6 +114,20 @@ public:
         return m_handle != nullptr; 
     }
 
+    bool is_status_ok() const {
+        if (m_handle == nullptr) return false;
+
+        esp_err_t err = sdmmc_get_status(m_handle);
+
+        if (err != ESP_OK) {
+            ESP_LOGW(c_tag, "Status is not ok, has sdcard been removed?");
+
+            return false;
+        }
+
+        return true;
+    }
+
     std::string_view mount_point() const {
         return "/sd_card";
     };
@@ -120,16 +136,39 @@ public:
     template<typename Fn>
     esp_err_t read_directory(std::string_view path, Fn&& fn) {
         if (!mounted()) return ESP_ERR_INVALID_STATE;
+        if (!is_status_ok()) return ESP_FAIL;
 
         dir_ptr dir(opendir(path.data()));
 
         // cant open directory
         if (dir == nullptr) {
-            ESP_LOGE(c_tag, "open failed: %s", path.data());
+            const int open_errno = errno;
+            ESP_LOGE(c_tag, "open failed: %s (%s)", path.data(), strerror(open_errno));
+
+            // status is not okay so assuming sd card is issue
+            if (!is_status_ok()) {
+                return ESP_FAIL;
+            }
+
             return ESP_ERR_NOT_FOUND;
         }
 
-        while (dirent *entry = readdir(dir.get())) {
+        while (true) {
+            errno = 0; // reset errno
+            const dirent* entry = readdir(dir.get());
+
+            // either end or fail
+            if (entry == nullptr) {
+                // error, assuming sd card is issue
+                if (errno != 0) {
+                    ESP_LOGE(c_tag, "readdir failed: %s", strerror(errno));
+                    return ESP_FAIL;
+                }
+
+                // end of directory
+                break;
+            }
+
             fn(std::string_view{ entry->d_name });
         }
 
@@ -138,22 +177,43 @@ public:
 
     std::expected<file_data, esp_err_t> load_file_to_psram(std::string_view path) {
         if (!mounted()) return std::unexpected(ESP_ERR_INVALID_STATE);
+        if (!is_status_ok()) return std::unexpected(ESP_FAIL);
 
         file_ptr file(std::fopen(path.data(), "rb"));
 
         // cant open file
         if (file == nullptr) {
-            ESP_LOGE(c_tag, "open failed: %s", path.data());
+            const int open_errno = errno;
+            ESP_LOGE(c_tag, "open failed: %s (%s)", path.data(), strerror(open_errno));
+
+            // status is not okay so assuming sd card is issue
+            if (!is_status_ok()) {
+                return sttd::unexpected(ESP_FAIL);
+            }
+
             return std::unexpected(ESP_ERR_NOT_FOUND);
         }
 
         // get the size of the file
-        std::fseek(file.get(), 0, SEEK_END);
-        const long size = std::ftell(file.get());
-        std::fseek(file.get(), 0, SEEK_SET);
+        if (std::fseek(file.get(), 0, SEEK_END) != 0) {
+            ESP_LOGE(c_tag, "seek to end failed: %s", strerror(errno));
+            return std::unexpected(ESP_FAIL);
+        }
 
-        if (size <= 0) {
-            ESP_LOGE(c_tag, "empty or unreadable file: %s", path.data());
+        const long size = std::ftell(file.get());
+        
+        if (size < 0) {
+            ESP_LOGE(c_tag, "ftell failed: %s", strerror(errno));
+            return std::unexpected(ESP_FAIL);
+        }
+
+        if (std::fseek(file.get(), 0, SEEK_SET) != 0) {
+            ESP_LOGE(c_tag, "seek to start failed: %s", strerror(errno));
+            return std::unexpected(ESP_FAIL);
+        }
+
+        if (size == 0) {
+            ESP_LOGE(c_tag, "empty file: %s", path.data());
             return std::unexpected(ESP_ERR_INVALID_SIZE);
         }
 
@@ -175,15 +235,28 @@ public:
 
         while (total < file_size) {
             const size_t want = std::min(chunk_read, file_size - total);
-            const size_t got = std::fread(buffer.get() + total, 1, want, file.get());
-            if (got == 0) break;
-            total += got;
-        }
 
-        // check if we have fully copied the data into memory
-        if (total != file_size) {
-            ESP_LOGE(c_tag, "short read: %u / %u", (unsigned)total, (unsigned)file_size);
-            return std::unexpected(ESP_FAIL);
+            errno = 0;
+            const size_t got = std::fread(buffer.get() + total, 1, want, file.get());
+            total += got;
+
+            if (got < want) {
+                // either an I/O error or the file ended early
+                if (std::ferror(file.get())) {
+                    ESP_LOGE(c_tag, "read error at %u / %u: %s",
+                            (unsigned)total, (unsigned)file_size, strerror(errno));
+
+                    // print whether the card itself has stopped responding
+                    is_status_ok();
+
+                    return std::unexpected(ESP_FAIL);
+                }
+
+                // no error flag, so we hit EOF before the size we measured
+                ESP_LOGE(c_tag, "unexpected EOF at %u / %u", (unsigned)total, (unsigned)file_size);
+
+                return std::unexpected(ESP_ERR_INVALID_SIZE);
+            }
         }
 
         return file_data{ std::move(buffer), total };
