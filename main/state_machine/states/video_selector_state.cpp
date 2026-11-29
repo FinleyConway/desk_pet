@@ -3,9 +3,10 @@
 #include "lvgl/lvgl_lock.hpp"
 #include "state_machine/states/video_player_state.hpp" 
 
-video_selector_state::video_selector_state(app_machine& machine, hardware& hw) : 
+video_selector_state::video_selector_state(app_machine& machine, hardware& hw, bool bad_video) : 
     m_machine(machine),
-    m_hw(hw)
+    m_hw(hw),
+    m_bad_video(bad_video)
 {   
 }
 
@@ -16,6 +17,13 @@ void video_selector_state::init() {
 
     file_browser_create();   
     error_popup_create();    
+
+    if (m_bad_video) {
+        error_popup_show(
+            "Fail to read video.\nWas the video formatted correctly (.mpjeg)?",
+            [](video_selector_state& v) { v.error_popup_hide(); }
+        );  
+    }
 
     if (m_hw.storage.is_status_ok()) {
         file_browser_refresh();

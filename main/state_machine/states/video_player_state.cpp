@@ -29,7 +29,10 @@ void video_player_state::init() {
     }
     else {
         // move video contents and play
-        m_player.play(std::move(m_video));
+        if (!m_player.play(std::move(m_video))) {
+            // failed to play video
+            m_machine.set_state<video_selector_state>(true);
+        }
     }
 }
 

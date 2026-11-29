@@ -11,7 +11,7 @@ private:
     using error_callback = void (*)(video_selector_state& v);
 
 public:
-    video_selector_state(app_machine& machine, hardware& hw);
+    video_selector_state(app_machine& machine, hardware& hw, bool bad_video = false);
 
 public:
     void init();
@@ -51,6 +51,7 @@ private:
     app_machine& m_machine;
     hardware& m_hw;
 
+    bool m_bad_video = false;
     sd_error m_error;
     file_browser m_files;
     lvgl m_lvgl;
