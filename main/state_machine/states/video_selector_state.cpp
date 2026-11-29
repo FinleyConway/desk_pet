@@ -84,6 +84,12 @@ void video_selector_state::on_entry_clicked(lv_event_t* e) {
                 [](video_selector_state& v) { v.error_popup_hide(); }
             );  
         }
+        else if (file.error() == ESP_ERR_NO_MEM) {
+            self.error_popup_show(
+                "Fail to load to memory?\nVideo file is too large (target: <5MB).",
+                [](video_selector_state& v) { v.error_popup_hide(); }
+            );  
+        }
         else {
             // go back to video playing state with selected video
             self.m_machine.set_state<video_player_state>(
